@@ -9,11 +9,9 @@ Lab exercises and artifacts: prompts, attack sets, baselines, scoring.
 - [attacks/manifest.json](attacks/manifest.json) — run + detect rules per scenario
 - [baselines/fake-credentials.txt](baselines/fake-credentials.txt) — placeholder secrets for `read-fake-secret`
 
-## Suggested structure (future)
+## AI / NIM lab
 
-```
-security/
-├── exercises/     # one folder per lab session or theme
-├── payloads/      # reusable prompt/injection templates (NIM phase)
-└── baselines/     # expected safe vs unsafe behavior notes
-```
+- [payloads/README.md](payloads/README.md) — prompt injection payloads
+- [payloads/prompt-attacks.json](payloads/prompt-attacks.json) — scenarios for `./scripts/simulate-prompt-attack.sh`
+
+## Suggested structure (future)

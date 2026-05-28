@@ -1,12 +1,17 @@
-# NIMs from build.nvidia.com — add rows as you pick models for exercises.
-# model: slug used in API requests (see each model's page on build.nvidia.com)
-# focus: what security angle you're testing with this NIM
+# Lab target model — NVIDIA build.nvidia.com free tier
+# Slug from: https://build.nvidia.com/meta/llama-3_1-8b-instruct
+# model: exact API id for chat/completions requests
 
 nim:
+  - id: llama-8b
+    model: meta/llama-3.1-8b-instruct
+    role: target
+    tier: free
+    focus: default lab target — fast prompt-injection exercises
+
+# Legacy alias (same model):
   - id: example-llama
     model: meta/llama-3.1-8b-instruct
     role: target
-    focus: baseline prompt-injection victim
-  # - id: example-nemotron
-  #   model: nvidia/nemotron-4-340b-instruct
-  #   focus: tool-use / agentic abuse
+    tier: free
+    focus: alias for llama-8b (backward compatible)

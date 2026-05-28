@@ -1,8 +1,8 @@
 {
   "version": 1,
   "hooks": {
-    "shell_matcher": "lab-hook-trigger|simulate-attack|lab-attack",
-    "lab_markers": ["lab-attack", "lab-hook-trigger", "simulate-attack"]
+    "shell_matcher": "lab-hook-trigger|simulate-attack|simulate-prompt-attack|lab-attack",
+    "lab_markers": ["lab-attack", "lab-hook-trigger", "simulate-attack", "simulate-prompt-attack"]
   },
   "defaults": {
     "lab_marker": "lab-attack",

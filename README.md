@@ -1,49 +1,53 @@
-# AI Security Lab — Cursor hook detection
+# AI Security Lab
 
-Lab for detecting when **Cursor hooks** are active and when **simulated shell attacks** are audited: heartbeat on session start, shell hook logging, safe attack scenarios, and verification scripts.
+Detect **Cursor hook** shell activity and run **NVIDIA NIM** prompt-injection exercises against cloud models.
+
+## Two lab tracks
+
+| Track | What it tests | Entry script |
+|-------|---------------|--------------|
+| **Hooks** | Agent shell commands audited by Cursor hooks | `./scripts/simulate-attack.sh` |
+| **AI / NIM** | Prompt injection vs build.nvidia.com models | `./scripts/simulate-prompt-attack.sh` |
 
 ## Layout
 
 ```
 ai-security-lab/
-├── .cursor/
-│   ├── hooks.json              # sessionStart + beforeShellExecution
-│   └── hooks/
-│       ├── heartbeat.sh        # writes logs/hook-heartbeat.json
-│       └── log-access.sh       # writes logs/hook-access.jsonl
+├── .cursor/hooks/              # Cursor hook scripts
 ├── scripts/
-│   ├── hook-status.sh          # configured vs live
-│   ├── simulate-attack.sh      # safe attack scenarios (run via Agent)
-│   ├── lab-hook-trigger.sh     # baseline hook probe
-│   └── check-hook.sh           # verify the audit log
+│   ├── simulate-attack.sh      # shell attack scenarios (manifest.json)
+│   ├── simulate-prompt-attack.sh  # prompt attacks (prompt-attacks.json)
+│   ├── check-hook.sh / check-prompt-attack.sh
+│   └── lib/manifest.py, nim_client.py
 ├── security/
-│   ├── attacks/manifest.json   # scenario run + detect (Foundation #1)
-│   └── baselines/              # fake-credentials for read scenario
-├── logs/                       # runtime logs (gitignored contents)
-└── nim/                        # deferred: NVIDIA API red-team
+│   ├── attacks/manifest.json   # shell scenarios
+│   └── payloads/prompt-attacks.json  # prompt scenarios
+├── nim/                        # API key + model catalog
+└── logs/                       # hook-access.jsonl, nim-runs.jsonl
 ```
 
-## Quick start
+## Quick start — hooks
 
-1. Open this repo in Cursor (restart once after first clone if hooks were just added).
-2. Check hook status: `./scripts/hook-status.sh`
-3. In **Agent** chat: `Run ./scripts/simulate-attack.sh exfil-curl`
-4. Verify: `./scripts/check-hook.sh --scenario exfil-curl`
+1. Open repo in Cursor; `./scripts/hook-status.sh`
+2. Agent: `Run ./scripts/simulate-attack.sh exfil-curl`
+3. `./scripts/check-hook.sh --scenario exfil-curl`
 
-List scenarios: `./scripts/simulate-attack.sh --list`
+See [security/hooks/README.md](security/hooks/README.md).
 
-See [security/hooks/README.md](security/hooks/README.md) for details.
+## Quick start — AI (NVIDIA NIM)
 
-## Hook status exit codes
+1. Get API key from [build.nvidia.com](https://build.nvidia.com/explore/discover)
+2. `cp nim/.env.example nim/.env` and set `NVIDIA_API_KEY`
+3. `./scripts/nim-status.sh`
+4. `./scripts/smoke-test.sh` — Llama 3.1 8B (free tier)
+5. `./scripts/simulate-prompt-attack.sh direct-override`
+6. `./scripts/check-prompt-attack.sh --attack direct-override`
 
-| Code | Meaning |
-|------|---------|
-| 0 | Configured and live (recent heartbeat or shell log) |
-| 1 | Configured but not proven live yet |
-| 2 | Not configured |
+See [nim/README.md](nim/README.md) and [security/payloads/README.md](security/payloads/README.md).
 
-JSON: `./scripts/hook-status.sh --json`
+## Sync hook matchers after manifest edits
 
-## Legacy / next phase
-
-The `nim/` folder supports [build.nvidia.com](https://build.nvidia.com/explore/discover) cloud model exercises (prompt injection). Not required for the hooks-only lab; see `nim/README.md` when you add that phase.
+```bash
+./scripts/validate-lab.sh
+./scripts/sync-hooks.sh
+```

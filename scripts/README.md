@@ -4,14 +4,19 @@ Automation for hook status, attack simulation, and verification.
 
 | Script | Purpose |
 |--------|---------|
+| `validate-lab.sh` | Validate manifests, hooks, NIM, scripts (`--json`) |
+| `simulate-prompt-attack.sh` | Prompt injection via NVIDIA NIM |
+| `check-prompt-attack.sh` | Verify `logs/nim-runs.jsonl` |
+| `nim-status.sh` | NIM API key + catalog check |
 | `sync-hooks.sh` | Push manifest matchers → `.cursor/hooks.json` |
 | `hook-status.sh` | Configured vs live hooks (`--json`, `--max-age`) |
 | `simulate-attack.sh` | Safe attack scenarios (run via **Agent**) |
 | `lab-hook-trigger.sh` | Baseline hook probe |
 | `check-hook.sh` | Pass/fail: was the hook logged? (`--scenario`, `--since-last-check`) |
-| `smoke-test.sh` | (Deferred) NVIDIA NIM API smoke test |
+| `smoke-test.sh` | NVIDIA NIM API smoke test (Llama 8B) |
 
 ```bash
+./scripts/validate-lab.sh
 chmod +x scripts/*.sh .cursor/hooks/*.sh
 
 ./scripts/hook-status.sh

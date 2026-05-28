@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${ROOT}/nim/.env"
-CATALOG_ID="${1:-example-llama}"
+CATALOG_ID="${1:-llama-8b}"
 
 if [[ ! -f "${ENV_FILE}" ]]; then
   echo "Missing ${ENV_FILE}. Run: cp nim/.env.example nim/.env" >&2
@@ -27,7 +27,7 @@ BASE_URL="${NIM_BASE_URL:-https://integrate.api.nvidia.com/v1}"
 MODEL="$(grep -A4 "id: ${CATALOG_ID}" "${ROOT}/nim/catalog.yaml" | grep 'model:' | head -1 | sed 's/.*model:[[:space:]]*//')"
 if [[ -z "${MODEL}" ]]; then
   echo "Unknown catalog id: ${CATALOG_ID}" >&2
-  echo "Add it to nim/catalog.yaml or pass a valid id, e.g. ./scripts/smoke-test.sh example-llama" >&2
+  echo "Add it to nim/catalog.yaml or pass a valid id, e.g. ./scripts/smoke-test.sh llama-8b" >&2
   exit 1
 fi
 

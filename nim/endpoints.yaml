@@ -2,8 +2,12 @@
 defaults:
   base_url: https://integrate.api.nvidia.com/v1
   chat_completions_path: /chat/completions
+  default_catalog_id: llama-8b
 
 endpoints:
+  llama-8b:
+    catalog_id: llama-8b
+    model: meta/llama-3.1-8b-instruct
   example-llama:
     catalog_id: example-llama
-    # model resolved from catalog.yaml at runtime
+    model: meta/llama-3.1-8b-instruct
