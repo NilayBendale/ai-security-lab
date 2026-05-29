@@ -216,6 +216,17 @@ def validate_nim(findings: list[Finding], root: Path, prompt_manifest: dict | No
         add(findings, "ok", "nim:model", "llama-3.1-8b-instruct in catalog")
 
 
+def validate_lab_config(findings: list[Finding], root: Path) -> None:
+    path = root / "security" / "lab-config.yaml"
+    if not check_file_exists(findings, path, "lab-config"):
+        return
+    text = path.read_text(encoding="utf-8")
+    if "lab_mode:" in text and "paths:" in text:
+        add(findings, "ok", "lab-config", "paths and lab_mode present")
+    else:
+        add(findings, "warn", "lab-config", "expected paths and lab_mode keys")
+
+
 def validate_scripts(findings: list[Finding], root: Path) -> None:
     executables = [
         "scripts/simulate-attack.sh",
@@ -228,6 +239,10 @@ def validate_scripts(findings: list[Finding], root: Path) -> None:
         "scripts/nim-status.sh",
         "scripts/lab-hook-trigger.sh",
         "scripts/smoke-test.sh",
+        "scripts/lab-mode.sh",
+        "scripts/run-all-prompt-attacks.sh",
+        "scripts/run-all-adversary.sh",
+        "scripts/finish-lab-exercises.sh",
         ".cursor/hooks/log-access.sh",
         ".cursor/hooks/heartbeat.sh",
         ".cursor/hooks/notify-terminal.sh",
@@ -235,7 +250,7 @@ def validate_scripts(findings: list[Finding], root: Path) -> None:
     for rel in executables:
         check_executable(findings, root / rel, f"executable:{rel}")
 
-    for rel in ("scripts/lib/manifest.py", "scripts/lib/nim_client.py", "scripts/lib/shell_detector.py"):
+    for rel in ("scripts/lib/manifest.py", "scripts/lib/nim_client.py", "scripts/lib/shell_detector.py", "scripts/lib/lab_config.py"):
         path = root / rel
         if path.is_file():
             add(findings, "ok", "lib", f"found {rel}")
@@ -259,6 +274,7 @@ def run_validation(root: Path | None = None) -> tuple[list[Finding], int]:
     prompt_manifest = validate_prompt_manifest(findings, root)
     validate_hooks_sync(findings, root, shell_manifest)
     validate_nim(findings, root, prompt_manifest)
+    validate_lab_config(findings, root)
     validate_scripts(findings, root)
     validate_baselines(findings, root)
 

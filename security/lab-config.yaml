@@ -1,0 +1,26 @@
+# Central lab configuration (Foundation #7)
+version: 1
+
+paths:
+  hook_log: logs/hook-access.jsonl
+  ai_log: logs/ai-detections.jsonl
+  nim_log: logs/nim-runs.jsonl
+  heartbeat: logs/hook-heartbeat.json
+  shell_manifest: security/attacks/manifest.json
+  prompt_manifest: security/payloads/prompt-attacks.json
+
+timeouts:
+  nim_api_seconds: 120
+  detection_window_seconds: 30
+
+defaults:
+  catalog_id: llama-8b
+  lab_mode: learn  # learn | enforce
+
+modes:
+  learn:
+    deny_on_recommendation: false
+    deny_high_severity: false
+  enforce:
+    deny_on_recommendation: true
+    deny_high_severity: true

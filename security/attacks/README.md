@@ -93,4 +93,4 @@ All scenario **run steps**, **detect rules**, **severity**, **rule_id**, and **h
 | 5 | sync-hooks from manifest | **Done** |
 | 6 | validate-lab.sh | **Done** |
 | 8 | AI shell detector (NIM) | **Done** — `shell_detector.py` + `ai_detection` in manifest |
-| 7 | lab-config.yaml | Pending |
+| 7 | lab-config.yaml | **Done** — `security/lab-config.yaml` + `lab_config.py` |

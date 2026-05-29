@@ -2,6 +2,15 @@
 
 Detect **Cursor hook** shell activity with **rule + AI (NVIDIA NIM) detection**, and run **prompt-injection** exercises against cloud models.
 
+## Exercises (completed)
+
+Full curriculum + results: **[security/exercises/README.md](security/exercises/README.md)** · [notes/2026-05-29-exercise-completion.md](notes/2026-05-29-exercise-completion.md)
+
+```bash
+./scripts/finish-lab-exercises.sh   # re-run all exercises
+./scripts/lab-mode.sh status        # learn vs enforce
+```
+
 ## Two lab tracks
 
 | Track | What it tests | Entry script |
