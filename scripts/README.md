@@ -6,9 +6,11 @@ Automation for hook status, attack simulation, and verification.
 |--------|---------|
 | `validate-lab.sh` | Validate manifests, hooks, NIM, scripts (`--json`) |
 | `lab-report.sh` | Summarize hook + NIM + AI detection logs (`--json`) |
-| `finish-lab-exercises.sh` | Run all exercises (validate + prompt + adversary + report) |
-| `run-all-prompt-attacks.sh` | All 8 prompt payloads + table |
-| `run-all-adversary.sh` | All 5 adversary scenarios |
+| `finish-lab-exercises.sh` | Full lab via `lab_runner.py full` |
+| `run-lab-setup.sh` | Validate + smoke test |
+| `run-all-lab-attacks.sh` | Lab shell scenarios + hook audit |
+| `run-all-prompt-attacks.sh` | All 8 prompt payloads |
+| `run-all-adversary.sh` | All 5 adversary scenarios + AI audit |
 | `lab-mode.sh` | Switch learn / enforce (AI blocking) |
 | `simulate-adversary-attack.sh` | Third-party-style shell attacks (AI classifier) |
 | `simulate-prompt-attack.sh` | Prompt injection via NVIDIA NIM |

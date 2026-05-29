@@ -2,13 +2,22 @@
 
 Detect **Cursor hook** shell activity with **rule + AI (NVIDIA NIM) detection**, and run **prompt-injection** exercises against cloud models.
 
-## Exercises (completed)
-
-Full curriculum + results: **[security/exercises/README.md](security/exercises/README.md)** · [notes/2026-05-29-exercise-completion.md](notes/2026-05-29-exercise-completion.md)
+## Run the full lab
 
 ```bash
-./scripts/finish-lab-exercises.sh   # re-run all exercises
-./scripts/lab-mode.sh status        # learn vs enforce
+./scripts/finish-lab-exercises.sh        # validate + hooks + adversary + prompts
+./scripts/finish-lab-exercises.sh --json # machine-readable report
+./scripts/lab-mode.sh status             # learn vs enforce
+./scripts/lab-report.sh
+```
+
+Individual tracks:
+
+```bash
+./scripts/run-lab-setup.sh
+./scripts/run-all-lab-attacks.sh
+./scripts/run-all-adversary.sh
+./scripts/run-all-prompt-attacks.sh
 ```
 
 ## Two lab tracks
@@ -34,7 +43,7 @@ ai-security-lab/
 │   ├── simulate-attack.sh      # shell attack scenarios (manifest.json)
 │   ├── simulate-prompt-attack.sh  # prompt attacks (prompt-attacks.json)
 │   ├── check-hook.sh / check-prompt-attack.sh
-│   └── lib/manifest.py, nim_client.py
+│   └── lib/manifest.py, nim_client.py, shell_detector.py, lab_runner.py
 ├── security/
 │   ├── attacks/manifest.json   # shell scenarios
 │   └── payloads/prompt-attacks.json  # prompt scenarios

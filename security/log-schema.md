@@ -20,6 +20,7 @@ Written by `.cursor/hooks/log-access.sh` → `manifest.py audit-before` on `befo
 | `rule_id` | string | no | e.g. `R-EXFIL-001` |
 | `intent` | string | no | Human-readable intent from manifest |
 | `lab_marker` | string | no | Set when `lab-attack` appears in command |
+| `run_id` | string | no | Batch id from `LAB_RUN_ID` env (run-all scripts) |
 | `permission` | string | no | Hook decision: `allow` or `deny` |
 | `permission_reason` | string | no | Why `deny` was returned |
 | `ai_detection` | object | no | NIM classifier result (see below) |

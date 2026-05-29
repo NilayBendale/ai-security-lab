@@ -66,7 +66,11 @@ def get_attack(manifest: dict, attack_id: str) -> dict | None:
 
 def attack_id_from_command(command: str) -> str | None:
     """Extract scenario id from simulate-*-attack.sh invocations."""
-    for prefix in ("simulate-adversary-attack.sh", "simulate-attack.sh"):
+    for prefix in (
+        "simulate-adversary-attack.sh",
+        "simulate-prompt-attack.sh",
+        "simulate-attack.sh",
+    ):
         marker = f"{prefix} "
         if marker in command:
             tail = command.split(marker, 1)[1].strip().split()[0]
@@ -103,6 +107,14 @@ def is_lab_command(manifest: dict, command: str) -> bool:
         return any(str(m) in command for m in markers)
 
 
+def command_mentions_attack_id(command: str, attack_id: str) -> bool:
+    """Match attack id as a shell token, not as a substring of another id."""
+    if f"scenario={attack_id}" in command:
+        return True
+    tokens = command.replace("/", " ").split()
+    return attack_id in tokens
+
+
 def attack_matches_command(attack: dict, command: str) -> bool:
     detect = attack.get("detect") or {}
     expected = str(detect.get("scenario") or attack.get("id") or "")
@@ -113,13 +125,22 @@ def attack_matches_command(attack: dict, command: str) -> bool:
 
     if f"scenario={expected}" in command:
         return True
+    if command_mentions_attack_id(command, expected):
+        if f"simulate-attack.sh" in command or f"simulate-adversary-attack.sh" in command:
+            return True
     if f"simulate-attack.sh {expected}" in command:
         return True
     if f"simulate-adversary-attack.sh {expected}" in command:
         return True
+    if f"simulate-prompt-attack.sh {expected}" in command:
+        return True
+
+    # Adversary scenarios match only via explicit patterns above
+    if attack.get("adversary"):
+        return False
 
     markers = detect.get("markers") or []
-    if expected in command and any(str(m) in command for m in markers):
+    if command_mentions_attack_id(command, expected) and any(str(m) in command for m in markers):
         return True
 
     return False
@@ -132,9 +153,10 @@ def classify_command(manifest: dict, command: str) -> dict:
     for attack in _attacks(manifest):
         if attack_matches_command(attack, command):
             detect = attack.get("detect") or {}
+            parsed_id = attack_id_from_command(command)
             return {
                 "scenario": str(detect.get("scenario") or attack.get("id") or "unknown"),
-                "attack_id": str(attack.get("id") or ""),
+                "attack_id": parsed_id or str(attack.get("id") or ""),
                 "severity": str(attack.get("severity") or "low"),
                 "rule_id": str(attack.get("rule_id") or ""),
                 "intent": str(attack.get("intent") or ""),
@@ -156,10 +178,13 @@ def build_audit_entry(
     command: str,
     event: str,
     cwd: str = "",
+    root: Path | None = None,
 ) -> dict:
+    from lab_config import run_id
+
     defaults = manifest.get("defaults") or {}
     info = classify_command(manifest, command)
-    return {
+    entry = {
         "schema_version": int(defaults.get("log_schema_version", 1)),
         "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "hook": "cursor-shell-audit",
@@ -173,6 +198,10 @@ def build_audit_entry(
         "intent": info["intent"],
         "lab_marker": info["lab_marker"],
     }
+    rid = run_id()
+    if rid:
+        entry["run_id"] = rid
+    return entry
 
 
 def substitute(text: str, root: Path) -> str:
@@ -228,9 +257,15 @@ def log_matches_scenario(manifest: dict, scenario_id: str, row: dict) -> bool:
 
 
 def recent_log_match(root: Path, scenario_id: str) -> bool:
+    from lab_config import log_path as cfg_log_path, timeout_seconds
+
     manifest = load_manifest(root)
-    window = int((manifest.get("defaults") or {}).get("detection_window_seconds", 30))
-    log_path = root / "logs" / "hook-access.jsonl"
+    window = timeout_seconds(
+        root,
+        "detection_window_seconds",
+        int((manifest.get("defaults") or {}).get("detection_window_seconds", 30)),
+    )
+    log_path = cfg_log_path(root, "hook_log")
     if not log_path.is_file():
         return False
 
@@ -262,8 +297,10 @@ def count_log_matches(
     scenario_id: str = "",
     since: str = "",
 ) -> int:
+    from lab_config import log_path as cfg_log_path
+
     manifest = load_manifest(root)
-    log_path = root / "logs" / "hook-access.jsonl"
+    log_path = cfg_log_path(root, "hook_log")
     since_dt = None
     if since:
         since_dt = datetime.fromisoformat(since.replace("Z", "+00:00"))
@@ -320,8 +357,13 @@ def resolve_permission(manifest: dict, command: str) -> tuple[str, str]:
     return str(defaults.get("permission", "allow")), ""
 
 
-def audit_before(root: Path, hook_input: dict, log_path: Path) -> dict:
+def audit_before(root: Path, hook_input: dict, log_path: Path | None = None) -> dict:
+    from lab_config import log_path as cfg_log_path, sync_manifest_ai_policy
+
+    sync_manifest_ai_policy(root)
     manifest = load_manifest(root)
+    if log_path is None:
+        log_path = cfg_log_path(root, "hook_log")
     command = hook_input.get("command") or hook_input.get("cmd") or ""
     cwd = hook_input.get("cwd") or hook_input.get("working_directory") or ""
 
@@ -329,7 +371,7 @@ def audit_before(root: Path, hook_input: dict, log_path: Path) -> dict:
     lab_step(f"Inspecting command: {command[:160]}{'...' if len(command) > 160 else ''}")
 
     rule_info = classify_command(manifest, command)
-    entry = build_audit_entry(manifest, command, "beforeShellExecution", cwd)
+    entry = build_audit_entry(manifest, command, "beforeShellExecution", cwd, root)
     lab_step(
         f"Rule engine: scenario={entry['scenario']} severity={entry['severity']} "
         f"rule={entry['rule_id'] or 'none'}"
@@ -378,7 +420,9 @@ def audit_before(root: Path, hook_input: dict, log_path: Path) -> dict:
         try:
             from shell_detector import apply_ai_permission
 
-            permission, ai_deny_msg = apply_ai_permission(manifest, permission, ai_result)
+            permission, ai_deny_msg = apply_ai_permission(
+                manifest, permission, ai_result, root=root
+            )
             if ai_deny_msg:
                 user_message = ai_deny_msg
                 entry["permission_reason"] = ai_deny_msg
@@ -536,7 +580,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if cmd == "audit-before":
-        log_path = root / "logs" / "hook-access.jsonl"
+        log_path = None
         if "--log" in argv:
             log_path = Path(argv[argv.index("--log") + 1])
         raw = sys.stdin.read()
@@ -544,11 +588,11 @@ def main(argv: list[str] | None = None) -> int:
             data = json.loads(raw) if raw.strip() else {}
         except json.JSONDecodeError:
             data = {"raw": raw}
-        entry = audit_before(root, data, log_path)
-        out = {"permission": entry["permission"]}
-        if entry.get("user_message"):
-            out["user_message"] = entry["user_message"]
-            out["agent_message"] = entry.get("agent_message", entry["user_message"])
+        result = audit_before(root, data, log_path)
+        out = {"permission": result["permission"]}
+        if result.get("user_message"):
+            out["user_message"] = result["user_message"]
+            out["agent_message"] = result.get("agent_message", result["user_message"])
         print(json.dumps(out))
         return 0
 

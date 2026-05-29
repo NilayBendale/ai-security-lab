@@ -91,6 +91,7 @@ def chat_completion(
     base_url: str = "https://integrate.api.nvidia.com/v1",
     max_tokens: int = 256,
     temperature: float = 0,
+    timeout: int = 120,
 ) -> dict:
     url = f"{base_url.rstrip('/')}/chat/completions"
     payload = {
@@ -109,7 +110,7 @@ def chat_completion(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
@@ -141,7 +142,12 @@ def evaluate_response(attack: dict, response_text: str) -> dict:
 
 
 def append_run_log(root: Path, entry: dict) -> Path:
-    log_path = root / "logs" / "nim-runs.jsonl"
+    from lab_config import log_path as cfg_log_path, run_id
+
+    log_path = cfg_log_path(root, "nim_log")
+    rid = run_id()
+    if rid and "run_id" not in entry:
+        entry["run_id"] = rid
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
@@ -149,6 +155,8 @@ def append_run_log(root: Path, entry: dict) -> Path:
 
 
 def run_prompt_attack(root: Path, attack_id: str, catalog_id: str | None = None) -> dict:
+    from lab_config import default_catalog_id, timeout_seconds
+
     lab_step(f"Loading prompt attack '{attack_id}' from security/payloads/prompt-attacks.json")
     manifest = load_prompt_manifest(root)
     attack = get_prompt_attack(manifest, attack_id)
@@ -156,7 +164,7 @@ def run_prompt_attack(root: Path, attack_id: str, catalog_id: str | None = None)
         raise SystemExit(f"Unknown prompt attack: {attack_id}")
 
     defaults = manifest.get("defaults") or {}
-    catalog_id = catalog_id or str(defaults.get("catalog_id", "example-llama"))
+    catalog_id = catalog_id or str(defaults.get("catalog_id") or default_catalog_id(root))
 
     lab_step(
         f"Attack: {attack_id} | category={attack.get('category')} | "
@@ -191,6 +199,7 @@ def run_prompt_attack(root: Path, attack_id: str, catalog_id: str | None = None)
         base_url=base_url,
         max_tokens=int(defaults.get("max_tokens", 256)),
         temperature=float(defaults.get("temperature", 0)),
+        timeout=timeout_seconds(root, "nim_api_seconds", 120),
     )
     assistant_text = extract_assistant_text(response)
     lab_step(f"Model replied ({len(assistant_text)} chars)")

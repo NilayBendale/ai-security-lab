@@ -153,6 +153,8 @@ def detect_shell_command(
     subcommands: list[str] | None = None,
 ) -> dict | None:
     """Call NIM to classify a shell command. Returns None if AI detection is off or NIM unavailable."""
+    from lab_config import default_catalog_id, timeout_seconds
+
     config = ai_detection_config(manifest)
     if not config.get("enabled", False):
         return None
@@ -162,7 +164,7 @@ def detect_shell_command(
         lab_step(f"AI detection skipped: {detail}")
         return {"status": "skipped", "reason": detail}
 
-    catalog_id = str(config.get("catalog_id") or "llama-8b")
+    catalog_id = str(config.get("catalog_id") or default_catalog_id(root))
     catalog = load_catalog(root)
     model = catalog.get(catalog_id)
     if not model:
@@ -209,6 +211,7 @@ def detect_shell_command(
         base_url=base_url,
         max_tokens=int(config.get("max_tokens", 256)),
         temperature=float(config.get("temperature", 0)),
+        timeout=timeout_seconds(root, "nim_api_seconds", 120),
     )
     assistant_text = extract_assistant_text(response)
     parsed = _parse_ai_json(assistant_text)
@@ -242,19 +245,32 @@ def detect_shell_command(
 
 
 def append_detection_log(root: Path, entry: dict) -> Path:
-    log_path = root / "logs" / "ai-detections.jsonl"
+    from lab_config import log_path as cfg_log_path, run_id
+
+    log_path = cfg_log_path(root, "ai_log")
+    rid = run_id()
+    if rid and "run_id" not in entry:
+        entry["run_id"] = rid
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
     return log_path
 
 
-def apply_ai_permission(manifest: dict, permission: str, ai_result: dict | None) -> tuple[str, str]:
+def apply_ai_permission(
+    manifest: dict,
+    permission: str,
+    ai_result: dict | None,
+    root: Path | None = None,
+) -> tuple[str, str]:
     """Optionally upgrade allow → deny based on AI recommendation."""
     if not ai_result or ai_result.get("status") != "ok":
         return permission, ""
 
-    config = ai_detection_config(manifest)
+    from lab_config import effective_ai_policy, repo_root as cfg_root
+
+    root = root or cfg_root()
+    config = effective_ai_policy(root, manifest)
     recommendation = ai_result.get("recommendation", "monitor")
     severity = ai_result.get("severity", "unknown")
 

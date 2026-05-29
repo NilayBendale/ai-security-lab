@@ -243,6 +243,8 @@ def validate_scripts(findings: list[Finding], root: Path) -> None:
         "scripts/run-all-prompt-attacks.sh",
         "scripts/run-all-adversary.sh",
         "scripts/finish-lab-exercises.sh",
+        "scripts/run-lab-setup.sh",
+        "scripts/run-all-lab-attacks.sh",
         ".cursor/hooks/log-access.sh",
         ".cursor/hooks/heartbeat.sh",
         ".cursor/hooks/notify-terminal.sh",
@@ -250,7 +252,13 @@ def validate_scripts(findings: list[Finding], root: Path) -> None:
     for rel in executables:
         check_executable(findings, root / rel, f"executable:{rel}")
 
-    for rel in ("scripts/lib/manifest.py", "scripts/lib/nim_client.py", "scripts/lib/shell_detector.py", "scripts/lib/lab_config.py"):
+    for rel in (
+        "scripts/lib/manifest.py",
+        "scripts/lib/nim_client.py",
+        "scripts/lib/shell_detector.py",
+        "scripts/lib/lab_config.py",
+        "scripts/lib/lab_runner.py",
+    ):
         path = root / rel
         if path.is_file():
             add(findings, "ok", "lib", f"found {rel}")
