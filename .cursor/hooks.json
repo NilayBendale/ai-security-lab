@@ -9,13 +9,13 @@
     "beforeShellExecution": [
       {
         "command": ".cursor/hooks/log-access.sh",
-        "matcher": "lab-hook-trigger|simulate-attack|simulate-prompt-attack|lab-attack"
+        "matcher": "lab-hook-trigger|simulate-attack|simulate-adversary|simulate-prompt-attack|lab-attack"
       }
     ],
     "afterShellExecution": [
       {
         "command": ".cursor/hooks/notify-terminal.sh",
-        "matcher": "lab-hook-trigger|simulate-attack|simulate-prompt-attack|lab-attack"
+        "matcher": "lab-hook-trigger|simulate-attack|simulate-adversary|simulate-prompt-attack|lab-attack"
       }
     ]
   }

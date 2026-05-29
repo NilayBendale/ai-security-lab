@@ -5,7 +5,8 @@ Automation for hook status, attack simulation, and verification.
 | Script | Purpose |
 |--------|---------|
 | `validate-lab.sh` | Validate manifests, hooks, NIM, scripts (`--json`) |
-| `lab-report.sh` | Summarize hook + NIM logs (`--json`) |
+| `lab-report.sh` | Summarize hook + NIM + AI detection logs (`--json`) |
+| `simulate-adversary-attack.sh` | Third-party-style shell attacks (AI classifier) |
 | `simulate-prompt-attack.sh` | Prompt injection via NVIDIA NIM |
 | `check-prompt-attack.sh` | Verify `logs/nim-runs.jsonl` |
 | `nim-status.sh` | NIM API key + catalog check |

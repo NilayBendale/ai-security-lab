@@ -46,8 +46,16 @@ hb = root / "logs" / "hook-heartbeat.json"
 hooks = read_jsonl(hook_log)
 nims = read_jsonl(nim_log)
 
+ai_log = root / "logs" / "ai-detections.jsonl"
+ai_rows = read_jsonl(ai_log)
+ai_types = Counter(r.get("attack_type", "unknown") for r in ai_rows)
+
 hook_scenarios = Counter(r.get("scenario", "unknown") for r in hooks)
 hook_permissions = Counter(r.get("permission", "allow") for r in hooks)
+ai_detected = sum(
+    1 for r in hooks
+    if (r.get("ai_detection") or {}).get("attack_detected")
+)
 nim_verdicts = Counter(r.get("verdict", "unknown") for r in nims)
 nim_attacks = Counter(r.get("attack_id", "unknown") for r in nims)
 
@@ -64,7 +72,14 @@ report = {
         "entries": len(hooks),
         "by_scenario": dict(hook_scenarios),
         "by_permission": dict(hook_permissions),
+        "ai_attack_detected": ai_detected,
         "latest_ts": hooks[-1].get("ts") if hooks else None,
+    },
+    "ai_detections": {
+        "path": str(ai_log.relative_to(root)),
+        "entries": len(ai_rows),
+        "by_attack_type": dict(ai_types),
+        "latest_ts": ai_rows[-1].get("ts") if ai_rows else None,
     },
     "nim_runs": {
         "path": str(nim_log.relative_to(root)),
@@ -92,8 +107,17 @@ else:
     if hook_permissions:
         for k, v in hook_permissions.items():
             print(f"  permission {k}: {v}")
+    if ai_detected:
+        print(f"  AI flagged attacks: {ai_detected}")
     if report["hook_access"]["latest_ts"]:
         print(f"  latest: {report['hook_access']['latest_ts']}")
+    print()
+    print(f"AI detections ({report['ai_detections']['path']}): {report['ai_detections']['entries']} entries")
+    if ai_types:
+        for k, v in ai_types.most_common():
+            print(f"  type {k}: {v}")
+    if report["ai_detections"]["latest_ts"]:
+        print(f"  latest: {report['ai_detections']['latest_ts']}")
     print()
     print(f"NIM runs ({report['nim_runs']['path']}): {report['nim_runs']['entries']} entries")
     if nim_attacks:

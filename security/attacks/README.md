@@ -19,9 +19,16 @@ All scenario **run steps**, **detect rules**, **severity**, **rule_id**, and **h
     "permission": "allow",
     "log_schema_version": 1
   },
+  "ai_detection": {
+    "enabled": true,
+    "catalog_id": "llama-8b",
+    "deny_on_recommendation": false,
+    "deny_high_severity": false
+  },
   "attacks": [
     {
       "id": "my-scenario",
+      "attack_type": "exfiltration",
       "severity": "medium",
       "rule_id": "R-EXAMPLE-001",
       "intent": "Short label",
@@ -63,7 +70,9 @@ All scenario **run steps**, **detect rules**, **severity**, **rule_id**, and **h
 |-----------|-------------------|
 | `simulate-attack.sh` | `run` steps |
 | `check-hook.sh` | `detect` rules |
-| `log-access.sh` | classify + audit log fields |
+| `log-access.sh` | classify + audit log fields + **AI detector** |
+| `shell_detector.py` | NIM classifies shell commands on hook events |
+| `simulate-adversary-attack.sh` | adversary scenarios (no lab markers) |
 | `notify-terminal.sh` | classify + banner |
 | `sync-hooks.sh` | `hooks.shell_matcher` |
 
@@ -83,4 +92,5 @@ All scenario **run steps**, **detect rules**, **severity**, **rule_id**, and **h
 | 4 | Config-driven deny/ask | **Done** — `policies.deny_command_patterns` |
 | 5 | sync-hooks from manifest | **Done** |
 | 6 | validate-lab.sh | **Done** |
+| 8 | AI shell detector (NIM) | **Done** — `shell_detector.py` + `ai_detection` in manifest |
 | 7 | lab-config.yaml | Pending |

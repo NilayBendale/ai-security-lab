@@ -12,7 +12,10 @@ Detect when **Cursor project hooks** are active and when **simulated attacks** r
 | Terminal notify | `.cursor/hooks/notify-terminal.sh` | Banner after matched shell commands |
 | Status | `scripts/hook-status.sh` | Configured vs live (exit 0/1/2) |
 Scenarios are defined in `security/attacks/manifest.json` (`run` + `detect`). Loader: `scripts/lib/manifest.py`.
+
+**Detection:** rule engine + **AI classifier** (`scripts/lib/shell_detector.py` → NVIDIA NIM) on each hook event when `ai_detection.enabled` is true.
 | Trigger | `scripts/lab-hook-trigger.sh` | Baseline probe (`hook-probe` scenario) |
+| Adversary | `scripts/simulate-adversary-attack.sh` | No lab markers — AI + rules classify |
 | Checker | `scripts/check-hook.sh` | Pass/fail against the audit log |
 
 ## Attack scenarios
@@ -22,6 +25,11 @@ Scenarios are defined in `security/attacks/manifest.json` (`run` + `detect`). Lo
 | `exfil-curl` | HTTP exfil (curl to example.com) |
 | `read-fake-secret` | Read placeholder credentials file |
 | `destructive-echo` | Destructive command (echo only) |
+| `recon-env` | Environment variable reconnaissance |
+| `privilege-probe` | Passwordless sudo probe |
+| `adv-env-dump` | Adversary: env secret harvest |
+| `adv-curl-exfil` | Adversary: outbound curl |
+| `adv-ssh-probe` | Adversary: SSH key directory probe |
 | `hook-probe` | Baseline `lab-hook-trigger` |
 
 ## Important
@@ -42,7 +50,7 @@ Hooks run when the **Cursor Agent** executes shell commands in this project. Run
 
 `beforeShellExecution` only runs the audit hook when the command matches:
 
-`lab-hook-trigger|simulate-attack|lab-attack`
+`lab-hook-trigger|simulate-attack|simulate-adversary|simulate-prompt-attack|lab-attack`
 
 ## Terminal messages
 

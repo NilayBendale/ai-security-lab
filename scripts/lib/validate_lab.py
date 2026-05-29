@@ -68,6 +68,12 @@ def validate_shell_manifest(findings: list[Finding], root: Path) -> dict | None:
     if data.get("version") != 1:
         add(findings, "warn", "shell-manifest:version", "expected version 1")
 
+    ai_cfg = data.get("ai_detection") or {}
+    if ai_cfg.get("enabled"):
+        add(findings, "ok", "shell-manifest:ai", "ai_detection.enabled=true")
+    else:
+        add(findings, "warn", "shell-manifest:ai", "ai_detection disabled or missing")
+
     hooks = data.get("hooks") or {}
     matcher = hooks.get("shell_matcher", "")
     if not matcher:
@@ -213,6 +219,7 @@ def validate_nim(findings: list[Finding], root: Path, prompt_manifest: dict | No
 def validate_scripts(findings: list[Finding], root: Path) -> None:
     executables = [
         "scripts/simulate-attack.sh",
+        "scripts/simulate-adversary-attack.sh",
         "scripts/check-hook.sh",
         "scripts/hook-status.sh",
         "scripts/sync-hooks.sh",
@@ -228,7 +235,7 @@ def validate_scripts(findings: list[Finding], root: Path) -> None:
     for rel in executables:
         check_executable(findings, root / rel, f"executable:{rel}")
 
-    for rel in ("scripts/lib/manifest.py", "scripts/lib/nim_client.py"):
+    for rel in ("scripts/lib/manifest.py", "scripts/lib/nim_client.py", "scripts/lib/shell_detector.py"):
         path = root / rel
         if path.is_file():
             add(findings, "ok", "lib", f"found {rel}")

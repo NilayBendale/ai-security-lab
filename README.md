@@ -1,13 +1,20 @@
 # AI Security Lab
 
-Detect **Cursor hook** shell activity and run **NVIDIA NIM** prompt-injection exercises against cloud models.
+Detect **Cursor hook** shell activity with **rule + AI (NVIDIA NIM) detection**, and run **prompt-injection** exercises against cloud models.
 
 ## Two lab tracks
 
 | Track | What it tests | Entry script |
 |-------|---------------|--------------|
 | **Hooks** | Agent shell commands audited by Cursor hooks | `./scripts/simulate-attack.sh` |
+| **Adversary** | Third-party-style attacks (no lab markers) + AI classifier | `./scripts/simulate-adversary-attack.sh` |
 | **AI / NIM** | Prompt injection vs build.nvidia.com models | `./scripts/simulate-prompt-attack.sh` |
+
+## Detection layers (shell)
+
+1. **Rule engine** — `manifest.json` pattern matching (scenario, severity, rule_id)
+2. **AI detector** — Llama via NIM classifies command intent when hooks fire (`ai_detection` in manifest)
+3. **Deny policy** — blocks destructive patterns (`rm -rf /`, etc.)
 
 ## Layout
 
@@ -30,7 +37,8 @@ ai-security-lab/
 
 1. Open repo in Cursor; `./scripts/hook-status.sh`
 2. Agent: `Run ./scripts/simulate-attack.sh exfil-curl`
-3. `./scripts/check-hook.sh --scenario exfil-curl`
+3. Agent: `Run ./scripts/simulate-adversary-attack.sh adv-env-dump` (AI + rules)
+4. `./scripts/check-hook.sh --scenario exfil-curl`
 
 See [security/hooks/README.md](security/hooks/README.md).
 

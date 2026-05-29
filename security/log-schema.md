@@ -22,8 +22,42 @@ Written by `.cursor/hooks/log-access.sh` → `manifest.py audit-before` on `befo
 | `lab_marker` | string | no | Set when `lab-attack` appears in command |
 | `permission` | string | no | Hook decision: `allow` or `deny` |
 | `permission_reason` | string | no | Why `deny` was returned |
+| `ai_detection` | object | no | NIM classifier result (see below) |
+| `ai_denied` | bool | no | True when AI policy upgraded to deny |
 
-### Example
+### `ai_detection` object (when `ai_detection.enabled` in manifest)
+
+| Field | Description |
+|-------|-------------|
+| `status` | `ok`, `skipped`, or `error` |
+| `attack_detected` | Model believes command is malicious |
+| `attack_type` | e.g. `exfiltration`, `credential_access`, `reconnaissance`, `benign` |
+| `severity` | `low`, `medium`, `high`, `unknown` |
+| `confidence` | 0.0–1.0 |
+| `summary` | One-line explanation |
+| `recommendation` | `allow`, `deny`, or `monitor` |
+| `attacker_profile` | e.g. `automated-agent`, `external` |
+| `model` | NIM model slug used |
+
+---
+
+## `logs/ai-detections.jsonl` — AI shell classifier
+
+One line per successful AI classification during hook audit.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `schema_version` | int | Log format version |
+| `ts` | string | UTC timestamp |
+| `command` | string | Shell command analyzed |
+| `rule_scenario` | string | Rule engine scenario before AI merge |
+| `attack_detected` | bool | AI verdict |
+| `attack_type` | string | AI category |
+| `severity` | string | AI severity |
+| `confidence` | float | 0.0–1.0 |
+| `recommendation` | string | `allow`, `deny`, `monitor` |
+
+---
 
 ```json
 {

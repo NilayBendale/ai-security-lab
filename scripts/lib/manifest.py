@@ -64,6 +64,26 @@ def get_attack(manifest: dict, attack_id: str) -> dict | None:
     return None
 
 
+def attack_id_from_command(command: str) -> str | None:
+    """Extract scenario id from simulate-*-attack.sh invocations."""
+    for prefix in ("simulate-adversary-attack.sh", "simulate-attack.sh"):
+        marker = f"{prefix} "
+        if marker in command:
+            tail = command.split(marker, 1)[1].strip().split()[0]
+            return tail.strip("'\"")
+    return None
+
+
+def attack_subcommands(root: Path, manifest: dict, command: str) -> list[str]:
+    attack_id = attack_id_from_command(command)
+    if not attack_id:
+        return []
+    attack = get_attack(manifest, attack_id)
+    if not attack:
+        return []
+    return [substitute(str(step), root) for step in (attack.get("run") or [])]
+
+
 def shell_matcher(manifest: dict) -> str:
     hooks = manifest.get("hooks") or {}
     matcher = hooks.get("shell_matcher")
@@ -94,6 +114,8 @@ def attack_matches_command(attack: dict, command: str) -> bool:
     if f"scenario={expected}" in command:
         return True
     if f"simulate-attack.sh {expected}" in command:
+        return True
+    if f"simulate-adversary-attack.sh {expected}" in command:
         return True
 
     markers = detect.get("markers") or []
@@ -179,8 +201,13 @@ def run_attack(root: Path, attack_id: str) -> None:
     lab_step(f"Running {len(steps)} safe command step(s) from manifest")
 
     marker = (manifest.get("defaults") or {}).get("lab_marker", "lab-attack")
-    print(f"{marker} scenario={attack_id}", flush=True)
-    print("Tip: hooks log this when run through Cursor Agent, not an external terminal only.", flush=True)
+    is_adversary = bool(attack.get("adversary"))
+    if is_adversary:
+        print(f"simulate-adversary scenario={attack_id}", flush=True)
+        print("Tip: no lab-attack marker — rule engine + AI detector must classify this attack.", flush=True)
+    else:
+        print(f"{marker} scenario={attack_id}", flush=True)
+        print("Tip: hooks log this when run through Cursor Agent, not an external terminal only.", flush=True)
     print(flush=True)
 
     for i, step in enumerate(steps, start=1):
@@ -301,15 +328,66 @@ def audit_before(root: Path, hook_input: dict, log_path: Path) -> dict:
     lab_step("Hook fired: beforeShellExecution")
     lab_step(f"Inspecting command: {command[:160]}{'...' if len(command) > 160 else ''}")
 
+    rule_info = classify_command(manifest, command)
     entry = build_audit_entry(manifest, command, "beforeShellExecution", cwd)
     lab_step(
-        f"Classified: scenario={entry['scenario']} severity={entry['severity']} "
+        f"Rule engine: scenario={entry['scenario']} severity={entry['severity']} "
         f"rule={entry['rule_id'] or 'none'}"
     )
 
+    ai_result = None
+    try:
+        from shell_detector import (
+            append_detection_log,
+            apply_ai_permission,
+            detect_shell_command,
+        )
+
+        subcommands = attack_subcommands(root, manifest, command)
+        ai_result = detect_shell_command(
+            root,
+            manifest,
+            command=command,
+            cwd=cwd,
+            rule_result=rule_info,
+            subcommands=subcommands,
+        )
+        if ai_result:
+            entry["ai_detection"] = ai_result
+            if entry["scenario"] == "unknown" and ai_result.get("attack_detected"):
+                entry["scenario"] = str(ai_result.get("attack_type") or "unknown")
+                if entry["severity"] == "unknown" and ai_result.get("severity"):
+                    entry["severity"] = str(ai_result["severity"])
+            if ai_result.get("status") == "ok":
+                append_detection_log(
+                    root,
+                    {
+                        "schema_version": 1,
+                        "ts": entry["ts"],
+                        "command": command,
+                        "cwd": cwd,
+                        "rule_scenario": rule_info.get("scenario"),
+                        **{k: ai_result[k] for k in ai_result if k != "raw_response"},
+                    },
+                )
+    except ImportError as exc:
+        lab_step(f"AI detection unavailable: {exc}")
+
     permission, user_message = resolve_permission(manifest, command)
+    if ai_result:
+        try:
+            from shell_detector import apply_ai_permission
+
+            permission, ai_deny_msg = apply_ai_permission(manifest, permission, ai_result)
+            if ai_deny_msg:
+                user_message = ai_deny_msg
+                entry["permission_reason"] = ai_deny_msg
+                entry["ai_denied"] = True
+        except ImportError:
+            pass
+
     entry["permission"] = permission
-    if user_message:
+    if user_message and "permission_reason" not in entry:
         entry["permission_reason"] = user_message
 
     lab_step(f"Policy decision: permission={permission}")
@@ -322,10 +400,17 @@ def audit_before(root: Path, hook_input: dict, log_path: Path) -> dict:
 
     lab_step(f"Audit log appended: {log_path}")
 
+    ai_line = ""
+    if ai_result and ai_result.get("status") == "ok":
+        ai_line = (
+            f" ai_type={ai_result.get('attack_type')} "
+            f"ai_confidence={ai_result.get('confidence', 0):.2f}"
+        )
+
     print(
         f"\n[ai-security-lab] ATTACK DETECTED (before run): "
         f"scenario={entry['scenario']} severity={entry['severity']} "
-        f"rule={entry['rule_id']} permission={permission}\n",
+        f"rule={entry['rule_id']} permission={permission}{ai_line}\n",
         file=sys.stderr,
         flush=True,
     )
@@ -407,7 +492,8 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "list":
         for item in _attacks(manifest):
             sev = item.get("severity", "low")
-            print(f"  {item.get('id', ''):<20} {sev:<8} {item.get('intent', '')}")
+            kind = "adversary" if item.get("adversary") else "lab"
+            print(f"  {item.get('id', ''):<22} {sev:<8} {kind:<10} {item.get('intent', '')}")
         return 0
 
     if cmd == "exists":

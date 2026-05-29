@@ -11,7 +11,8 @@ Summarize lab activity from structured JSONL logs.
 
 Reads:
 
-- `logs/hook-access.jsonl` — shell hook audit (scenario, permission)
+- `logs/hook-access.jsonl` — shell hook audit (scenario, permission, `ai_detection`)
+- `logs/ai-detections.jsonl` — AI classifier verdicts per hook event
 - `logs/nim-runs.jsonl` — prompt attack verdicts
 - `logs/hook-heartbeat.json` — last sessionStart
 
