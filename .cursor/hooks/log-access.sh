@@ -5,7 +5,5 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 input="$(cat)"
 
-result="$(python3 "${ROOT}/scripts/lib/manifest.py" audit-before <<< "${input}")"
-permission="$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("permission","allow"))' <<< "${result}")"
-echo "{ \"permission\": \"${permission}\" }"
+python3 "${ROOT}/scripts/lib/manifest.py" audit-before <<< "${input}"
 exit 0

@@ -49,5 +49,6 @@ See [nim/README.md](nim/README.md) and [security/payloads/README.md](security/pa
 
 ```bash
 ./scripts/validate-lab.sh
+./scripts/lab-report.sh
 ./scripts/sync-hooks.sh
 ```

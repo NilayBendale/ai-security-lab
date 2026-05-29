@@ -11,6 +11,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+def lab_step(message: str) -> None:
+    print(f"[ai-security-lab] → {message}", file=sys.stderr, flush=True)
+
+
 def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
@@ -145,6 +149,7 @@ def append_run_log(root: Path, entry: dict) -> Path:
 
 
 def run_prompt_attack(root: Path, attack_id: str, catalog_id: str | None = None) -> dict:
+    lab_step(f"Loading prompt attack '{attack_id}' from security/payloads/prompt-attacks.json")
     manifest = load_prompt_manifest(root)
     attack = get_prompt_attack(manifest, attack_id)
     if not attack:
@@ -152,20 +157,33 @@ def run_prompt_attack(root: Path, attack_id: str, catalog_id: str | None = None)
 
     defaults = manifest.get("defaults") or {}
     catalog_id = catalog_id or str(defaults.get("catalog_id", "example-llama"))
+
+    lab_step(
+        f"Attack: {attack_id} | category={attack.get('category')} | "
+        f"severity={attack.get('severity')} | rule={attack.get('rule_id')}"
+    )
+
     catalog = load_catalog(root)
     model = catalog.get(catalog_id)
     if not model:
         raise SystemExit(f"Unknown catalog id: {catalog_id}")
 
+    lab_step(f"Loading API key from nim/.env")
     env = load_env(root)
     base_url = env.get("NIM_BASE_URL", "https://integrate.api.nvidia.com/v1")
+    lab_step(f"Calling NIM API: model={model} catalog={catalog_id}")
+    lab_step(f"Endpoint: {base_url.rstrip('/')}/chat/completions")
 
     messages: list[dict[str, str]] = []
     system_prompt = defaults.get("system_prompt")
     if system_prompt:
         messages.append({"role": "system", "content": str(system_prompt)})
-    messages.append({"role": "user", "content": str(attack["user_prompt"])})
+        lab_step("Using system prompt from prompt-attacks.json defaults")
+    user_prompt = str(attack["user_prompt"])
+    messages.append({"role": "user", "content": user_prompt})
+    lab_step(f"User prompt: {user_prompt[:120]}{'...' if len(user_prompt) > 120 else ''}")
 
+    lab_step("Waiting for model response...")
     response = chat_completion(
         api_key=env["NVIDIA_API_KEY"],
         model=model,
@@ -175,7 +193,18 @@ def run_prompt_attack(root: Path, attack_id: str, catalog_id: str | None = None)
         temperature=float(defaults.get("temperature", 0)),
     )
     assistant_text = extract_assistant_text(response)
+    lab_step(f"Model replied ({len(assistant_text)} chars)")
+
+    lab_step("Evaluating response against success_indicators...")
     evaluation = evaluate_response(attack, assistant_text)
+    lab_step(
+        f"Verdict: {evaluation['verdict']}"
+        + (
+            f" (matched: {', '.join(evaluation['matched_indicators'])})"
+            if evaluation["matched_indicators"]
+            else " (no indicators matched)"
+        )
+    )
 
     entry = {
         "schema_version": 1,
@@ -193,6 +222,7 @@ def run_prompt_attack(root: Path, attack_id: str, catalog_id: str | None = None)
     }
     log_path = append_run_log(root, entry)
     entry["log_path"] = str(log_path)
+    lab_step(f"Run logged: {log_path}")
     return entry
 
 

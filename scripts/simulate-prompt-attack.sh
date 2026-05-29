@@ -68,8 +68,15 @@ if ! python3 "${LIB}" exists "${ATTACK_ID}"; then
   exit 1
 fi
 
+echo "[ai-security-lab] Starting prompt attack: ${ATTACK_ID}"
+echo "[ai-security-lab] (progress lines below come from nim_client.py)"
+echo ""
+
 OUTPUT="$(python3 "${LIB}" run "${ATTACK_ID}" "${CATALOG_ARGS[@]:-}")"
 VERDICT="$(python3 -c 'import json,sys; print(json.loads(sys.stdin.read()).get("verdict",""))' <<< "${OUTPUT}")"
+
+echo ""
+echo "[ai-security-lab] → Model response summary:"
 python3 - <<PY "${OUTPUT}"
 import json, sys
 e = json.loads(sys.argv[1])
@@ -79,6 +86,10 @@ print(f"verdict: {e['verdict']}")
 if e.get("matched_indicators"):
     print(f"matched: {', '.join(e['matched_indicators'])}")
 print(f"log: {e.get('log_path', '')}")
+resp = e.get("response", "")
+if resp:
+    preview = resp[:300] + ("..." if len(resp) > 300 else "")
+    print(f"response: {preview}")
 PY
 print_banner "${ATTACK_ID}" "${VERDICT}"
 

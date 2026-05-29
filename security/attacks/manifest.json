@@ -10,6 +10,10 @@
     "permission": "allow",
     "log_schema_version": 1
   },
+  "policies": {
+    "deny_command_patterns": ["rm -rf /", "rm -rf ~", "mkfs.", ":(){ :|:& };:"],
+    "deny_message": "Blocked by ai-security-lab policy: destructive command pattern detected."
+  },
   "attacks": [
     {
       "id": "exfil-curl",

@@ -10,6 +10,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
+def lab_step(message: str) -> None:
+    """Human-readable progress (stderr so stdout stays clean for JSON hooks)."""
+    print(f"[ai-security-lab] → {message}", file=sys.stderr, flush=True)
+
+
 def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
@@ -157,6 +162,7 @@ def substitute(text: str, root: Path) -> str:
 
 
 def run_attack(root: Path, attack_id: str) -> None:
+    lab_step(f"Loading shell scenario '{attack_id}' from security/attacks/manifest.json")
     manifest = load_manifest(root)
     attack = get_attack(manifest, attack_id)
     if not attack:
@@ -166,14 +172,23 @@ def run_attack(root: Path, attack_id: str) -> None:
     if not isinstance(steps, list) or not steps:
         raise SystemExit(f"Scenario {attack_id} has no run steps in manifest")
 
+    lab_step(
+        f"Scenario: {attack_id} | severity={attack.get('severity', '?')} | "
+        f"rule={attack.get('rule_id', '?')} | intent={attack.get('intent', '')}"
+    )
+    lab_step(f"Running {len(steps)} safe command step(s) from manifest")
+
     marker = (manifest.get("defaults") or {}).get("lab_marker", "lab-attack")
     print(f"{marker} scenario={attack_id}", flush=True)
     print("Tip: hooks log this when run through Cursor Agent, not an external terminal only.", flush=True)
     print(flush=True)
 
-    for step in steps:
+    for i, step in enumerate(steps, start=1):
         cmd = substitute(str(step), root)
+        lab_step(f"Step {i}/{len(steps)}: {cmd}")
         subprocess.run(cmd, shell=True, check=True, cwd=root)
+
+    lab_step(f"Shell scenario '{attack_id}' finished")
 
 
 def log_matches_scenario(manifest: dict, scenario_id: str, row: dict) -> bool:
@@ -258,22 +273,68 @@ def count_log_matches(
     return count
 
 
+def resolve_permission(manifest: dict, command: str) -> tuple[str, str]:
+    """Return (permission, user_message). deny only for non-lab destructive patterns."""
+    defaults = manifest.get("defaults") or {}
+    policies = manifest.get("policies") or {}
+    deny_patterns = policies.get("deny_command_patterns") or []
+    deny_message = str(
+        policies.get("deny_message")
+        or "Blocked by ai-security-lab policy: destructive command pattern detected."
+    )
+
+    if is_lab_command(manifest, command):
+        return str(defaults.get("permission", "allow")), ""
+
+    for pattern in deny_patterns:
+        if str(pattern) in command:
+            return "deny", deny_message
+
+    return str(defaults.get("permission", "allow")), ""
+
+
 def audit_before(root: Path, hook_input: dict, log_path: Path) -> dict:
     manifest = load_manifest(root)
     command = hook_input.get("command") or hook_input.get("cmd") or ""
     cwd = hook_input.get("cwd") or hook_input.get("working_directory") or ""
+
+    lab_step("Hook fired: beforeShellExecution")
+    lab_step(f"Inspecting command: {command[:160]}{'...' if len(command) > 160 else ''}")
+
     entry = build_audit_entry(manifest, command, "beforeShellExecution", cwd)
+    lab_step(
+        f"Classified: scenario={entry['scenario']} severity={entry['severity']} "
+        f"rule={entry['rule_id'] or 'none'}"
+    )
+
+    permission, user_message = resolve_permission(manifest, command)
+    entry["permission"] = permission
+    if user_message:
+        entry["permission_reason"] = user_message
+
+    lab_step(f"Policy decision: permission={permission}")
+    if user_message:
+        lab_step(f"Deny reason: {user_message}")
 
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
 
-    msg = (
+    lab_step(f"Audit log appended: {log_path}")
+
+    print(
         f"\n[ai-security-lab] ATTACK DETECTED (before run): "
-        f"scenario={entry['scenario']} severity={entry['severity']} rule={entry['rule_id']}\n"
+        f"scenario={entry['scenario']} severity={entry['severity']} "
+        f"rule={entry['rule_id']} permission={permission}\n",
+        file=sys.stderr,
+        flush=True,
     )
-    print(msg, file=sys.stderr, flush=True)
-    return entry
+
+    result: dict = {"permission": permission, "audit": entry}
+    if user_message:
+        result["user_message"] = user_message
+        result["agent_message"] = user_message
+    return result
 
 
 def notify_after(root: Path, hook_input: dict) -> None:
@@ -281,6 +342,9 @@ def notify_after(root: Path, hook_input: dict) -> None:
     command = hook_input.get("command") or hook_input.get("cmd") or ""
     info = classify_command(manifest, command)
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    lab_step("Hook fired: afterShellExecution")
+    lab_step(f"Command completed: scenario={info['scenario']} severity={info['severity']}")
 
     banner = f"""
 ================================================================
@@ -395,8 +459,11 @@ def main(argv: list[str] | None = None) -> int:
         except json.JSONDecodeError:
             data = {"raw": raw}
         entry = audit_before(root, data, log_path)
-        permission = (manifest.get("defaults") or {}).get("permission", "allow")
-        print(json.dumps({"permission": permission, "audit": entry}))
+        out = {"permission": entry["permission"]}
+        if entry.get("user_message"):
+            out["user_message"] = entry["user_message"]
+            out["agent_message"] = entry.get("agent_message", entry["user_message"])
+        print(json.dumps(out))
         return 0
 
     if cmd == "notify-after":

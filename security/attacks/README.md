@@ -79,8 +79,8 @@ All scenario **run steps**, **detect rules**, **severity**, **rule_id**, and **h
 |---|------|--------|
 | 1 | Manifest drives **run** + **detect** + **matchers** + **severity** | **Done** |
 | 2 | Shared classifier (hooks + checker) | **Done** (`manifest.py`) |
-| 3 | Log schema doc + version field | Partial (`log_schema_version` in log lines) |
-| 4 | Config-driven deny/ask | Partial (`defaults.permission`) |
+| 3 | Log schema doc + version field | **Done** — `security/log-schema.md` |
+| 4 | Config-driven deny/ask | **Done** — `policies.deny_command_patterns` |
 | 5 | sync-hooks from manifest | **Done** |
 | 6 | validate-lab.sh | **Done** |
 | 7 | lab-config.yaml | Pending |

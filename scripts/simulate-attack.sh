@@ -25,6 +25,9 @@ print_detection_status() {
   local now_utc
   now_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+  echo ""
+  echo "[ai-security-lab] → Checking hook audit log for scenario '${id}'..."
+
   if [[ ! -f "${ROOT}/logs/hook-access.jsonl" ]]; then
     echo ""
     echo "[${now_utc}] [ai-security-lab] No audit log yet — run this script via Cursor Agent so hooks can detect attacks."
@@ -70,5 +73,6 @@ if ! python3 "${LIB}" exists "${SCENARIO}"; then
   exit 1
 fi
 
+echo "[ai-security-lab] Starting shell attack simulation: ${SCENARIO}"
 python3 "${LIB}" run "${SCENARIO}"
 print_detection_status "${SCENARIO}"
